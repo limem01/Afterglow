@@ -20,6 +20,7 @@ final class Player: ObservableObject {
     private var anchor = 0.0, anchorDate = Date()
     /// Until then the player may still report where it was before a seek.
     private var settled = Date.distantPast
+    private var answered = Date.distantPast
     private var generation = 0
     private let queue = DispatchQueue(label: "afterglow.player")   // scripts run only here
     private var scripts: [String: NSAppleScript] = [:]             // touched only on `queue`
@@ -69,6 +70,8 @@ final class Player: ObservableObject {
                 guard !demo else { return }
                 let note = denied ? "Allow Afterglow to control your music app in System Settings > Privacy & Security > Automation." : nil
                 if problem != note { problem = note }
+                // One unanswered question does not mean the music stopped: the player may just be busy.
+                if best != nil { answered = Date() } else if playing, !open.isEmpty, !denied, Date().timeIntervalSince(answered) < 20 { return }
                 apply(best)
             }
         }

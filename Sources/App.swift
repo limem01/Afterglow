@@ -23,7 +23,31 @@ enum LockSpace {
         return (c, s, add)
     }()
     static var available: Bool { space != nil }
+    /// Puts the space back above the lock screen in case macOS drew something over it.
+    static func renew() {
+        guard let (c, s, _) = space else { return }
+        _ = f("SLSSpaceSetAbsoluteLevel", Level.self)?(c, s, 400); _ = f("SLSShowSpaces", Show.self)?(c, [s] as CFArray)
+    }
     static func raise(_ w: NSWindow) { if let (c, s, add) = space { _ = add(c, s, [w.windowNumber] as CFArray, 7) } }
+}
+
+/// Hides the mouse pointer while the lock screen show runs. macOS lets only the front app do that,
+/// unless its connection to the window server is marked with this private property.
+enum Pointer {
+    private(set) static var hidden = false
+    private static let ready: Bool = {
+        typealias Main = @convention(c) () -> Int32
+        typealias Mark = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        let lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+        guard let m = dlsym(lib, "SLSMainConnectionID"), let s = dlsym(lib, "SLSSetConnectionProperty") else { return false }
+        let c = unsafeBitCast(m, to: Main.self)()
+        return unsafeBitCast(s, to: Mark.self)(c, c, "SetsCursorInBackground" as CFString, kCFBooleanTrue) == 0
+    }()
+    /// macOS counts hides and shows, so each change is made exactly once.
+    static func hide(_ on: Bool) {
+        guard on != hidden, !on || ready else { return }
+        if (on ? CGDisplayHideCursor(CGMainDisplayID()) : CGDisplayShowCursor(CGMainDisplayID())) == .success { hidden = on }
+    }
 }
 
 @main
@@ -40,6 +64,9 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static weak var shared: AppMain?
     private var settingsWindow: NSWindow?, locks: [(NSPanel, EffectView)] = [], show = 0.0, lockFrames = 0
+    private var lockState = "", nextCheck = 0.0, checks = 0
+    /// Tests only: a pretend last touch, so they work while someone is using the Mac.
+    private var touched: Double?
     private var preview: (began: Double, demo: Bool)?, bag = Set<AnyCancellable>()
     private let audio = AudioFollower(), settings = Settings.shared, player = Player.shared, frame = Frame.shared
     private var glows: [(NSPanel, EffectView)] = [], lyricsPanel: NSPanel?
@@ -69,11 +96,12 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.buildOverlays() }
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = true; self?.diary("display off") }
-        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.diary("display on") }
+        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.diary("display on"); self?.raiseShow() }
         let dn = DistributedNotificationCenter.default()
         let testing = CommandLine.arguments.contains("--test-settings")   // tests pretend to lock, without other apps noticing
-        dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.frame.locked = true; self?.diary("locked") }
-        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; self?.stepAside() }
+        if testing { touched = CACurrentMediaTime(); dn.addObserver(forName: .init("local.afterglow.test.touch"), object: nil, queue: .main) { [weak self] _ in self?.touched = CACurrentMediaTime() } }
+        dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.frame.locked = true; self?.diary("locked"); self?.raiseShow() }
+        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; Pointer.hide(false); self?.stepAside() }
 
         if CommandLine.arguments.contains("--demo") { player.setDemo(true) }
         // The first permission question waits until the welcome screen has explained it.
@@ -92,7 +120,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         RunLoop.main.add(t, forMode: .common); timer = t
         NSApp.activate()
     }
-    func applicationWillTerminate(_ n: Notification) { audio.stop() }
+    func applicationWillTerminate(_ n: Notification) { Pointer.hide(false); audio.stop() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { showStage(); return true }
 
     // MARK: Windows
@@ -108,6 +136,21 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     @objc private func openWelcome() { settings.showWelcome = true; showStage() }
+    private func raiseShow() {
+        guard frame.locked else { return }
+        LockSpace.renew()
+        for p in locks.map(\.0) + glows.map(\.0) + [lyricsPanel].compactMap({ $0 }) { p.orderFrontRegardless(); LockSpace.raise(p) }
+    }
+    /// While locked: notes every change and why, and every few seconds makes sure the show is still on top.
+    private func watchLock(_ now: Double, live: Bool, idle: Double) {
+        guard frame.locked, preview == nil else { lockState = ""; nextCheck = now + 5; return }
+        let state = !settings.lockScreen ? "turned off" : !live ? "waiting, no music playing" : idle > 3 ? "showing" : "aside, Mac was touched"
+        if state != lockState { lockState = state; Diary.note(state) }
+        guard now > nextCheck else { return }
+        nextCheck = now + 5; checks += 1
+        if show > 0.9 { raiseShow() }
+        if checks % 6 == 0 { Diary.note("still \(state), \(lockFrames) frames, strength \(String(format: "%.2f", show)), on screen \(locks.first?.0.occlusionState.contains(.visible) == true), awake \(awake)") }
+    }
     /// After unlocking, the Mac belongs to its user: leave full screen and close the show.
     private func stepAside() {
         guard !settings.onDesktop, stage.styleMask.contains(.fullScreen) else { return }
@@ -240,9 +283,12 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         frame.colors = colors; frame.hue = u.hue
 
         // On the lock screen the show steps aside while someone uses the mouse or keyboard, so the password field is never in the way.
-        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
+        let idle = touched.map { now - $0 } ?? CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
         if let p = preview { if now - p.began > 12 || (now - p.began > 1.5 && idle < 0.4) { endPreview() } }
         let calm = frame.locked && live && (preview != nil || (settings.lockScreen && idle > 3))
+        watchLock(now, live: live, idle: idle)
+        let still = calm && idle > 5
+        if still != Pointer.hidden { Pointer.hide(still); if still { diary("pointer hidden \(Pointer.hidden)") } }
         show += ((calm ? 1 : 0) - show) * (1 - exp(-step / (calm ? 0.6 : 0.12)))
         if !frame.locked { show = 0 } else if show < 0.004 { show = 0 } else if show > 0.996 { show = 1 }
         let whole = frame.locked && settings.lockStyle == 0

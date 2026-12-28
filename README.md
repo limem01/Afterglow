@@ -69,7 +69,7 @@ Keep Afterglow open so it can start on the lock screen. You can close its window
 ## Use
 
 - **Full screen:** Control-Command-F. The buttons and the thin song line appear when you move the mouse.
-- **Lock screen:** play music and lock your Mac (Control-Command-Q). The show starts after a few seconds. Move the mouse or press a key and it steps aside so you can unlock.
+- **Lock screen:** play music and lock your Mac (Control-Command-Q). The show starts after a few seconds. Move the mouse or press a key and it steps aside so you can unlock. The mouse pointer hides after 5 seconds and returns when you touch the trackpad.
 - **After you unlock**, everything stops and your Mac is as usual. To see the effects while you work, turn on *Show the effects over my desktop too* in Settings > General.
 - **Settings:** Command-comma, or the icon in the menu bar. Pick a ready-made look (Afterglow, Calm, Party, Aurora, Cinema, Night) or change the background, movement, colours, edge light, cover and lyrics yourself.
 

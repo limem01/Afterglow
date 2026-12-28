@@ -16,3 +16,9 @@ if grep -raqE "$HOME|$(id -un)@|@gmail|@outlook" "$app"; then echo "Personal det
 [[ -e "$out/Applications" ]] || ln -s /Applications "$out/Applications"
 hdiutil create -quiet -ov -volname Afterglow -srcfolder "$out" -format UDZO build/Afterglow.dmg
 echo "Made build/Afterglow.dmg ($(du -h build/Afterglow.dmg | cut -f1), $(lipo -archs "$app/Contents/MacOS/Afterglow"))"
+# The same app as a zip with instructions, for sending directly to someone.
+folder=build/zip/Afterglow; mkdir -p "$folder"
+ditto "$app" "$folder/Afterglow.app"
+textutil -convert rtf -output "$folder/READ ME FIRST.rtf" Assets/instructions.html
+ditto -c -k --norsrc --keepParent "$folder" build/Afterglow.zip
+echo "Made build/Afterglow.zip ($(du -h build/Afterglow.zip | cut -f1))"
