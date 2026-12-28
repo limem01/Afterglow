@@ -40,7 +40,11 @@ final class Gpu {
         blank = device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false))!
     }
     func texture(_ image: CGImage) -> MTLTexture? {
-        try? MTKTextureLoader(device: device).newTexture(cgImage: image, options: [.generateMipmaps: true, .allocateMipmaps: true, .SRGB: false,
+        // Black-and-white files have a single channel, which would show as red. Redraw every cover in plain sRGB first.
+        guard let c = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let plain = c.makeImage() else { return nil }
+        return try? MTKTextureLoader(device: device).newTexture(cgImage: plain, options: [.generateMipmaps: true, .allocateMipmaps: true, .SRGB: false,
             .textureUsage: MTLTextureUsage([.shaderRead, .renderTarget]).rawValue])
     }
 }

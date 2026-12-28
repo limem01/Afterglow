@@ -163,11 +163,12 @@ enum Palette {
     /// Four colours taken from the cover itself, ordered by hue so neighbours blend smoothly.
     static func pick(_ image: CGImage) -> [SIMD4<Float>]? {
         let n = 64, bins = 24
-        var px = [UInt8](repeating: 0, count: n * n * 4)
-        guard let c = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // The context owns its memory: lending it a Swift array is only safe during the call itself.
+        guard let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let px = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         c.interpolationQuality = .medium
         c.draw(image, in: CGRect(x: 0, y: 0, width: n, height: n))
+        defer { withExtendedLifetime(c) {} }
         var weight = [Float](repeating: 0, count: bins), sum = [SIMD4<Float>](repeating: .zero, count: bins)
         var grey = SIMD4<Float>.zero, greyWeight: Float = 0
         for i in 0..<n * n {

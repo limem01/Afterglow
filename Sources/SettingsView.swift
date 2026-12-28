@@ -84,7 +84,7 @@ struct SettingsView: View {
             Picker("Show", selection: $s.lockStyle) { Text("Everything").tag(0); Text("Edge light and lyrics").tag(1) }
             if s.lockStyle == 0 { Toggle("Show the time", isOn: $s.lockClock) }
             Toggle("Keep the screen on while music plays", isOn: $s.lockAwake)
-        } footer: { note("Move the mouse or press a key to unlock: the show steps aside, then comes back after a few seconds. It only appears while music plays.") }
+        } footer: { note("The play, next and volume keys work without leaving the show. Touch the trackpad or any other key to unlock. It starts when music plays.") }
         Section { Button("Preview") { AppMain.shared?.previewLock() } }
         if !LockSpace.available { note("This version of macOS does not let Afterglow draw on the lock screen.") }
     }

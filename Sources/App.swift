@@ -64,9 +64,11 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static weak var shared: AppMain?
     private var settingsWindow: NSWindow?, locks: [(NSPanel, EffectView)] = [], show = 0.0, lockFrames = 0
-    private var lockState = "", nextCheck = 0.0, checks = 0
+    private var keysNoted = 0, lockState = "", nextCheck = 0.0, checks = 0
     /// Tests only: a pretend last touch, so they work while someone is using the Mac.
     private var touched: Double?
+    /// The show stays when the music is paused from the keyboard, until someone touches the Mac.
+    private var touch = Touch(), resting = false, restedSince = 0.0, playingFade: Float = 0
     private var preview: (began: Double, demo: Bool)?, bag = Set<AnyCancellable>()
     private let audio = AudioFollower(), settings = Settings.shared, player = Player.shared, frame = Frame.shared
     private var glows: [(NSPanel, EffectView)] = [], lyricsPanel: NSPanel?
@@ -99,8 +101,9 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.diary("display on"); self?.raiseShow() }
         let dn = DistributedNotificationCenter.default()
         let testing = CommandLine.arguments.contains("--test-settings")   // tests pretend to lock, without other apps noticing
+        if testing { dn.addObserver(forName: .init("local.afterglow.test.pause"), object: nil, queue: .main) { [weak self] _ in self?.player.toggle() } }
         if testing { touched = CACurrentMediaTime(); dn.addObserver(forName: .init("local.afterglow.test.touch"), object: nil, queue: .main) { [weak self] _ in self?.touched = CACurrentMediaTime() } }
-        dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.frame.locked = true; self?.diary("locked"); self?.raiseShow() }
+        dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.touch.reset(); self?.frame.locked = true; self?.diary("locked"); self?.raiseShow() }
         dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; Pointer.hide(false); self?.stepAside() }
 
         if CommandLine.arguments.contains("--demo") { player.setDemo(true) }
@@ -144,8 +147,9 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// While locked: notes every change and why, and every few seconds makes sure the show is still on top.
     private func watchLock(_ now: Double, live: Bool, idle: Double) {
         guard frame.locked, preview == nil else { lockState = ""; nextCheck = now + 5; return }
-        let state = !settings.lockScreen ? "turned off" : !live ? "waiting, no music playing" : idle > 3 ? "showing" : "aside, Mac was touched"
+        let state = !settings.lockScreen ? "turned off" : resting ? "showing, music paused" : !live ? "waiting, no music playing" : idle > 3 ? "showing" : "aside, Mac was touched"
         if state != lockState { lockState = state; Diary.note(state) }
+        if touch.mediaKeys != keysNoted { keysNoted = touch.mediaKeys; Diary.note("media key, \(state)") }
         guard now > nextCheck else { return }
         nextCheck = now + 5; checks += 1
         if show > 0.9 { raiseShow() }
@@ -241,7 +245,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if wantAudio != audio.running {
             if !wantAudio { audio.stop() } else if now > retryAudio { retryAudio = now + 2; audio.start(); silentSince = Date() }
         }
-        updateActivity(live)
+        updateActivity(live || (resting && now - restedSince < 300))     // a paused show keeps the screen on for five minutes
         if now > nextStatus { nextStatus = now + 1; updateStatus(Date()) }
         if player.track != song { song = player.track; audio.newSong() }
         guard !asleep else { return }
@@ -261,15 +265,16 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let pulse = strength * (trust * Float(clock.pulse) * min(1, 0.55 + 0.75 * punch) + (1 - trust) * bass * 0.7)
 
         var u = frame.uniforms
-        u.intensity += ((live ? 1 : 0) - u.intensity) * (1 - exp(-dt / 0.35))
-        u.pulse = pulse * u.intensity; u.energy = energy
+        playingFade += ((live ? 1 : 0) - playingFade) * (1 - exp(-dt / 0.35))
+        u.intensity += ((live ? 1 : resting ? 0.4 : 0) - u.intensity) * (1 - exp(-dt / 0.35))
+        u.pulse = pulse * u.intensity * playingFade; u.energy = energy
         u.thickness = Float(settings.thickness); u.glow = Float(settings.glow); u.wrapNotch = settings.wrapNotch ? 1 : 0
         let a = settings.custom1.vector, b = settings.custom2.vector
         let want = settings.albumColors ? player.colors : [a, b, a, b], fade = 1 - exp(-dt / 0.6)
         let lend: Float = now < spokenUntil ? 0.6 : 0
         for i in 0..<4 { colors[i] += (want[i] + (spoken - want[i]) * (i % 2 == 0 ? lend : lend * 0.35) - colors[i]) * fade }
         u.c = (colors[0], colors[1], colors[2], colors[3])
-        u.bass = bass * strength * u.intensity; u.edgeBright = Float(settings.edgeBright)
+        u.bass = bass * strength * u.intensity * playingFade; u.edgeBright = Float(settings.edgeBright)
         u.light = Float(settings.light); u.style = Float(settings.style); u.sat = Float(settings.vivid); u.spread = Float(settings.spread)
         u.coverSize = Float(settings.coverSize); u.corner = Float(settings.corner); u.bounce = Float(settings.bounce)
         director.pace = Float(settings.pace); director.strength = strength; director.only = Director.Move(rawValue: settings.edgeMove)
@@ -283,9 +288,12 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         frame.colors = colors; frame.hue = u.hue
 
         // On the lock screen the show steps aside while someone uses the mouse or keyboard, so the password field is never in the way.
-        let idle = touched.map { now - $0 } ?? CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
+        let hands = touch.idle(), idle = touched.map { now - $0 } ?? hands
         if let p = preview { if now - p.began > 12 || (now - p.began > 1.5 && idle < 0.4) { endPreview() } }
-        let calm = frame.locked && live && (preview != nil || (settings.lockScreen && idle > 3))
+        let paused = frame.locked && !live && preview == nil && settings.lockScreen && idle > 3 && (resting || show > 0.5)
+        if paused, !resting { restedSince = now }
+        resting = paused
+        let calm = (frame.locked && live && (preview != nil || (settings.lockScreen && idle > 3))) || resting
         watchLock(now, live: live, idle: idle)
         let still = calm && idle > 5
         if still != Pointer.hidden { Pointer.hide(still); if still { diary("pointer hidden \(Pointer.hidden)") } }
