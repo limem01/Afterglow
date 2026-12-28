@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="112" alt="">
+
 # Afterglow
 
 Your Mac's screen follows the music. The album cover floats in the middle, its colours bloom behind it on every beat, light runs around the edges of the screen, and the lyrics flow underneath. It also works on the lock screen.
