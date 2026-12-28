@@ -19,7 +19,8 @@ final class Settings: ObservableObject {
     @Published var light = get("light", 1.0) { didSet { put("light", light) } }
     @Published var showCover = get("showCover", true) { didSet { put("showCover", showCover) } }
     @Published var edgeBright = get("edgeBright", 1.0) { didSet { put("edgeBright", edgeBright) } }
-    @Published var lyricsDesktop = get("lyricsDesktop", true) { didSet { put("lyricsDesktop", lyricsDesktop) } }
+    /// Off: once the Mac is unlocked nothing is drawn over the desktop, only inside Afterglow's own window.
+    @Published var onDesktop = get("onDesktop", false) { didSet { put("onDesktop", onDesktop) } }
     @Published var lockScreen = get("lockScreen", true) { didSet { put("lockScreen", lockScreen) } }
     @Published var icons = get("icons", false) { didSet { put("icons", icons) } }
     @Published var lyricSize = get("lyricSize", 60.0) { didSet { put("lyricSize", lyricSize) } }
@@ -59,7 +60,7 @@ final class Settings: ObservableObject {
     }
     func reset() {
         apply(Look.all[0]); corner = 0.09; showCover = true; glowOn = true; beatSync = true; wrapNotch = false; albumColors = true
-        lyricsOn = true; lyricsDesktop = true; nextLine = true; lyricFont = 0; lyricAlbum = true; lyricSize = 60; icons = false; nudge = 0
+        lyricsOn = true; onDesktop = false; nextLine = true; lyricFont = 0; lyricAlbum = true; lyricSize = 60; icons = false; nudge = 0
         lockScreen = true; lockStyle = 0; lockAwake = true; lockClock = true; keepAwake = false
     }
 

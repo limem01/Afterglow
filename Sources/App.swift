@@ -73,7 +73,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let dn = DistributedNotificationCenter.default()
         let testing = CommandLine.arguments.contains("--test-settings")   // tests pretend to lock, without other apps noticing
         dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.frame.locked = true; self?.diary("locked") }
-        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false }
+        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; self?.stepAside() }
 
         if CommandLine.arguments.contains("--demo") { player.setDemo(true) }
         // The first permission question waits until the welcome screen has explained it.
@@ -108,6 +108,15 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     @objc private func openWelcome() { settings.showWelcome = true; showStage() }
+    /// After unlocking, the Mac belongs to its user: leave full screen and close the show.
+    private func stepAside() {
+        guard !settings.onDesktop, stage.styleMask.contains(.fullScreen) else { return }
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: stage, queue: .main) { [weak self] _ in
+            token.map(NotificationCenter.default.removeObserver); self?.stage.orderOut(nil)
+        }
+        stage.toggleFullScreen(nil)
+    }
     private func diary(_ s: String) { if frame.locked || s == "locked" { Diary.note("\(s), playing \(player.playing), on \(settings.lockScreen), style \(settings.lockStyle), available \(LockSpace.available)") } }
 
     /// Shows for a few seconds what the lock screen will look like, without locking anything.
@@ -180,7 +189,12 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let gap = now - last; last = now
         player.loopDemo()
         let live = player.playing
-        let wantAudio = (live && !player.demo && settings.beatSync && !asleep) || probe?.listen == true
+        // With nothing to show, stop listening to the sound and rest; the slow timer notices when that changes.
+        let onStage = stage.isVisible && !stage.isMiniaturized && stage.occlusionState.contains(.visible)
+        let full = onStage && stage.styleMask.contains(.fullScreen)
+        let needed = probe != nil || onStage || settings.onDesktop || (frame.locked && (settings.lockScreen || preview != nil))
+        if link?.isPaused == needed { link?.isPaused = !needed }
+        let wantAudio = (live && needed && !player.demo && settings.beatSync && !asleep) || probe?.listen == true
         if wantAudio != audio.running {
             if !wantAudio { audio.stop() } else if now > retryAudio { retryAudio = now + 2; audio.start(); silentSince = Date() }
         }
@@ -234,16 +248,15 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let whole = frame.locked && settings.lockStyle == 0
         for (p, v) in locks { let a = whole ? show : 0; if a > 0 { v.render(dt); lockFrames += 1 }; if p.alphaValue != a { p.alphaValue = a } }
 
-        let allowed = !frame.locked || settings.lockScreen || preview != nil
-        let showGlow = settings.glowOn && allowed && u.intensity > 0.01
-        for (p, v) in glows { if showGlow { v.render(dt) }; if (p.alphaValue > 0) != showGlow { p.alphaValue = showGlow ? 1 : 0 } }
+        let edge: Double = frame.locked ? show : full || settings.onDesktop ? 1 : 0
+        let showGlow = settings.glowOn && edge > 0 && u.intensity > 0.01
+        for (p, v) in glows { if showGlow { v.render(dt) }; let a = showGlow ? edge : 0; if p.alphaValue != a { p.alphaValue = a } }
 
         // The song position is polled, so follow it by bending speed rather than jumping.
         let target = player.position - (hearing ? audio.latency : 0), error = target - songTime - step
         songTime += abs(error) > 0.75 ? step + error : step + error * (1 - exp(-step / 0.5))
-        let onStage = stage.isVisible && !stage.isMiniaturized && stage.occlusionState.contains(.visible)
         let words = settings.lyricsOn && !player.lyrics.phrases.isEmpty && (settings.welcomed || probe != nil) && !settings.showWelcome
-        let showLyrics = frame.locked ? show > 0 && (words || (whole && settings.lockClock)) : live && words && (onStage || settings.lyricsDesktop)
+        let showLyrics = frame.locked ? show > 0 && (words || (whole && settings.lockClock)) : live && words && (full || settings.onDesktop || (onStage && NSApp.isActive))
         if let p = lyricsPanel {
             let a = !showLyrics ? 0 : frame.locked ? show : 1
             if p.alphaValue != a { p.alphaValue = a }

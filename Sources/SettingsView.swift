@@ -65,7 +65,6 @@ struct SettingsView: View {
     @ViewBuilder private var lyrics: some View {
         Section {
             Toggle("Show lyrics", isOn: $s.lyricsOn)
-            Toggle("Also on the desktop when the window is closed", isOn: $s.lyricsDesktop)
             Toggle("Show the next line", isOn: $s.nextLine)
         }
         Section {
@@ -90,6 +89,9 @@ struct SettingsView: View {
         if !LockSpace.available { note("This version of macOS does not let Afterglow draw on the lock screen.") }
     }
     @ViewBuilder private var general: some View {
+        Section {
+            Toggle("Show the effects over my desktop too", isOn: $s.onDesktop)
+        } footer: { note("Off: when you unlock, everything stops and your Mac is as usual. Open Afterglow to see the show.") }
         Section { LoginToggle(); Toggle("Keep the screen on while music plays", isOn: $s.keepAwake) }
         Section { Toggle("Play the demo", isOn: Binding(get: { player.demo }, set: { player.setDemo($0) })); if !status.audio.isEmpty { note(status.audio) } }
         Section { Button("Show the welcome screen") { s.showWelcome = true; AppMain.shared?.showStage() }; Button("Reset all settings", role: .destructive) { s.reset() } }
@@ -133,6 +135,7 @@ struct QuickView: View {
             Toggle("Light around the screen", isOn: $s.glowOn)
             Toggle("Lyrics", isOn: $s.lyricsOn)
             Toggle("Start on the lock screen", isOn: $s.lockScreen)
+            Toggle("Over my desktop too", isOn: $s.onDesktop)
             Divider()
             HStack {
                 Button("Open Afterglow") { AppMain.shared?.showStage() }
@@ -156,7 +159,7 @@ struct WelcomeView: View {
                 Text("Play a song in Spotify or Apple Music and your screen follows it.").foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 12) {
-                option("Start by itself on the lock screen", "Lock your Mac while music plays and the show appears.", $s.lockScreen)
+                option("Start by itself on the lock screen", "Lock your Mac while music plays and the show appears. Unlock and it stops.", $s.lockScreen)
                 option("Keep the locked screen on while music plays", "Uses more battery. Stops when the music does.", $s.lockAwake).disabled(!s.lockScreen)
                 LoginToggle()
             }
