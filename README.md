@@ -4,22 +4,67 @@
 
 Your Mac's screen follows the music. The album cover floats in the middle, its colours bloom behind it on every beat, light runs around the edges of the screen, and the lyrics flow underneath. It also works on the lock screen.
 
+**[⬇️ Download for Mac](https://github.com/limem01/Afterglow/releases/latest/download/Afterglow.dmg)** · [Step-by-step instructions](#how-to-install-it)
+
 ![Afterglow](docs/lock-screen.png)
 
 | Aurora | Liquid |
 |---|---|
 | ![Aurora](docs/aurora.png) | ![Liquid](docs/liquid.png) |
 
-## Install
+## How to install it
 
-Needs macOS 15 or newer, and Spotify or Apple Music. Works on Apple silicon and Intel.
+It takes about 3 minutes. You don't need to know anything about computers.
 
-1. Download **Afterglow.dmg** from [Releases](../../releases/latest), open it, and drag Afterglow to Applications.
-2. Open Afterglow. macOS will say it cannot check the app, because it is not registered with Apple. Click **Done**.
-3. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Afterglow. You only do this once per version.
-4. Play a song and allow the two permissions: control of your music app (to know the song) and system audio recording (to follow the beat).
+**Before you start:** you need a Mac (not a Windows PC, phone or iPad) and the **Spotify** app or Apple's **Music** app. Spotify in a web browser won't work. To check your Mac, click the **Apple logo** in the top left corner of the screen, then **About This Mac**. The number next to macOS must be **15 or higher**.
 
-If you would rather not trust a download, build it yourself (below).
+### Step 1: Download it
+
+### [⬇️ Click here to download Afterglow](https://github.com/limem01/Afterglow/releases/latest/download/Afterglow.dmg)
+
+If your browser asks whether to allow the download, click **Allow**.
+
+### Step 2: Put it in your Applications
+
+1. Open your **Downloads** folder and double-click **Afterglow.dmg**. A small window opens with two pictures: Afterglow and a folder called Applications.
+2. Hold the mouse button down on the **Afterglow** picture, **drag it onto the Applications folder**, and let go.
+
+### Step 3: Open it the first time
+
+Your Mac will block Afterglow the first time. This is normal: it does this with apps whose maker has not paid to register with Apple. You only do this step once for each version.
+
+1. Open your **Applications** folder and double-click **Afterglow**.
+2. A message says Afterglow was not opened. Click **Done**. ⚠️ Don't click *Move to Trash*, because that deletes it.
+3. Click the **Apple logo** in the top left corner, then **System Settings**.
+4. In the list on the left, click **Privacy & Security**.
+5. On the right, **scroll down** until you see a line about Afterglow being blocked. Click **Open Anyway** next to it.
+6. If your Mac asks again, click **Open Anyway**, then type the password you use to unlock your Mac, or use your fingerprint.
+
+### Step 4: Start the music
+
+1. In the Afterglow welcome window, choose what you want and click **Start**.
+2. Open Spotify or Music and **play a song**.
+3. Your Mac asks two questions. Click **Allow** both times:
+   - to **control Spotify or Music**, so Afterglow knows which song is playing
+   - to **record system audio**, so the lights can follow the beat. Nothing is saved or sent.
+
+### Step 5: Enjoy it
+
+- **On the lock screen:** while a song plays, press **Control + Command + Q** together. Take your hands off the Mac and wait about 5 seconds. To get back, move the mouse and unlock as usual.
+- **On the full screen:** in Afterglow, press **Control + Command + F** together. Press the same keys to leave.
+
+Keep Afterglow open so it can start on the lock screen. You can close its window with the red button, but don't quit it.
+
+### Something not working?
+
+| Problem | What to do |
+|---|---|
+| I can't find **Open Anyway** | Double-click Afterglow again, click **Done**, then go straight back to Privacy & Security and scroll down. The button disappears about an hour after you try to open the app. |
+| It doesn't show my song | Use the Spotify or Music app, not a website. Then open System Settings > Privacy & Security > **Automation** and turn on the switch under Afterglow. |
+| The lights don't follow the beat | Open System Settings > Privacy & Security > **Screen & System Audio Recording** and turn on Afterglow. Then quit Afterglow and open it again. |
+| There are no lyrics | Some songs don't have any. Try a well-known song. |
+| Nothing on the lock screen | Check that a song is playing and Afterglow is open, then don't touch anything for 5 seconds. |
+| I want to remove it | Quit Afterglow, then drag it from Applications to the Trash. |
 
 ## Use
 
