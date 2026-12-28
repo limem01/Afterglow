@@ -83,6 +83,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         AppMain.shared = self
+        KeyLight.recover()
         probe = Probe(CommandLine.arguments); Probe.shared = probe
         // Opened by macOS at login: stay in the menu bar instead of putting a window in the way.
         let event = NSAppleEventManager.shared().currentAppleEvent
@@ -104,7 +105,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if testing { dn.addObserver(forName: .init("local.afterglow.test.pause"), object: nil, queue: .main) { [weak self] _ in self?.player.toggle() } }
         if testing { touched = CACurrentMediaTime(); dn.addObserver(forName: .init("local.afterglow.test.touch"), object: nil, queue: .main) { [weak self] _ in self?.touched = CACurrentMediaTime() } }
         dn.addObserver(forName: .init(testing ? "local.afterglow.test.lock" : "com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.preview = nil; self?.lockFrames = 0; self?.touch.reset(); self?.frame.locked = true; self?.diary("locked"); self?.raiseShow() }
-        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; Pointer.hide(false); self?.stepAside() }
+        dn.addObserver(forName: .init(testing ? "local.afterglow.test.unlock" : "com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.diary("unlocked after \(self?.lockFrames ?? 0) frames of the show"); self?.frame.locked = false; Pointer.hide(false); KeyLight.turnOff(false); self?.stepAside() }
 
         if CommandLine.arguments.contains("--demo") { player.setDemo(true) }
         // The first permission question waits until the welcome screen has explained it.
@@ -123,7 +124,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         RunLoop.main.add(t, forMode: .common); timer = t
         NSApp.activate()
     }
-    func applicationWillTerminate(_ n: Notification) { Pointer.hide(false); audio.stop() }
+    func applicationWillTerminate(_ n: Notification) { Pointer.hide(false); KeyLight.recover(); audio.stop() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { showStage(); return true }
 
     // MARK: Windows
@@ -153,6 +154,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard now > nextCheck else { return }
         nextCheck = now + 5; checks += 1
         if show > 0.9 { raiseShow() }
+        KeyLight.keepOff()
         if checks % 6 == 0 { Diary.note("still \(state), \(lockFrames) frames, strength \(String(format: "%.2f", show)), on screen \(locks.first?.0.occlusionState.contains(.visible) == true), awake \(awake)") }
     }
     /// After unlocking, the Mac belongs to its user: leave full screen and close the show.
@@ -295,6 +297,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         resting = paused
         let calm = (frame.locked && live && (preview != nil || (settings.lockScreen && idle > 3))) || resting
         watchLock(now, live: live, idle: idle)
+        KeyLight.turnOff(calm && preview == nil && settings.keysDark)
         let still = calm && idle > 5
         if still != Pointer.hidden { Pointer.hide(still); if still { diary("pointer hidden \(Pointer.hidden)") } }
         show += ((calm ? 1 : 0) - show) * (1 - exp(-step / (calm ? 0.6 : 0.12)))

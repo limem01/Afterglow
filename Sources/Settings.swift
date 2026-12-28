@@ -44,6 +44,7 @@ final class Settings: ObservableObject {
     /// On the lock screen: 0 the whole show, 1 only the edge light and lyrics over the wallpaper.
     @Published var lockStyle = get("lockStyle", 0) { didSet { put("lockStyle", lockStyle) } }
     @Published var lockAwake = get("lockAwake", true) { didSet { put("lockAwake", lockAwake) } }
+    @Published var keysDark = get("keysDark", true) { didSet { put("keysDark", keysDark) } }
     @Published var lockClock = get("lockClock", true) { didSet { put("lockClock", lockClock) } }
     @Published var welcomed = get("welcomed", false) { didSet { put("welcomed", welcomed) } }
     @Published var showWelcome = false
@@ -61,7 +62,7 @@ final class Settings: ObservableObject {
     func reset() {
         apply(Look.all[0]); corner = 0.09; showCover = true; glowOn = true; beatSync = true; wrapNotch = false; albumColors = true
         lyricsOn = true; onDesktop = false; nextLine = true; lyricFont = 0; lyricAlbum = true; lyricSize = 60; icons = false; nudge = 0
-        lockScreen = true; lockStyle = 0; lockAwake = true; lockClock = true; keepAwake = false
+        lockScreen = true; lockStyle = 0; lockAwake = true; lockClock = true; keysDark = true; keepAwake = false
     }
 
     private static func load(_ k: String, _ d: [Double]) -> Color {
