@@ -75,6 +75,12 @@ Keep Afterglow open so it can start on the lock screen. You can close its window
 
 ![Settings](docs/settings.png)
 
+## iPad
+
+There is an iPad version in the `iPad` folder: the same show in full screen. It can follow Apple Music on the iPad, listen to the room, or show what your Mac is playing (on the Mac, switch on *Settings > General > Show it on my iPad too*; both need the same Wi-Fi).
+
+It is not in the App Store, so there is no simple download yet. To put it on your own iPad you need a Mac with Xcode: run `brew install xcodegen`, then `cd iPad && xcodegen`, open `AfterglowPad.xcodeproj`, choose your Apple account under *Signing & Capabilities*, connect the iPad and press Run. With a free Apple account it stops opening after 7 days, until you press Run again. Recognising songs by listening also needs ShazamKit switched on for your app in Apple's developer site. iPads do not let apps draw on the lock screen.
+
 ## Privacy
 
 - The sound is analysed on your Mac to find the beat. It is never recorded or sent.

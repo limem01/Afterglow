@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(macOS)
 import ServiceManagement
+#endif
 
 final class Settings: ObservableObject {
     static let shared = Settings()
@@ -48,6 +50,9 @@ final class Settings: ObservableObject {
     @Published var lockClock = get("lockClock", true) { didSet { put("lockClock", lockClock) } }
     @Published var welcomed = get("welcomed", false) { didSet { put("welcomed", welcomed) } }
     @Published var showWelcome = false
+    /// Mac: tell an iPad on the same Wi-Fi what is playing. iPad: where the music comes from (PadSource).
+    @Published var beam = get("beam", false) { didSet { put("beam", beam) } }
+    @Published var source = get("source", 0) { didSet { put("source", source) } }
 
     var design: Font.Design { [.rounded, .default, .serif, .monospaced][min(max(lyricFont, 0), 3)] }
 
@@ -77,8 +82,14 @@ final class Settings: ObservableObject {
 
 extension Color {
     var vector: SIMD4<Float> {
+        #if os(macOS)
         guard let c = NSColor(self).usingColorSpace(.sRGB) else { return [1, 1, 1, 1] }
         return [Float(c.redComponent), Float(c.greenComponent), Float(c.blueComponent), 1]
+        #else
+        var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return [Float(r), Float(g), Float(b), 1]
+        #endif
     }
 }
 
@@ -97,6 +108,7 @@ struct Look: Identifiable {
     ]
 }
 
+#if os(macOS)
 /// Opening Afterglow when the user logs in.
 enum Login {
     static var on: Bool { SMAppService.mainApp.status == .enabled }
@@ -119,3 +131,4 @@ enum Diary {
         } else { try? line.write(to: file) }
     }
 }
+#endif

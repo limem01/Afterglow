@@ -1,0 +1,26 @@
+# Makes the Xcode project: run `xcodegen` in this folder.
+name: AfterglowPad
+options: { bundleIdPrefix: io.github.limem01, deploymentTarget: { iOS: "18.0" } }
+settings: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "2", CODE_SIGN_STYLE: Automatic }
+targets:
+  AfterglowPad:
+    type: application
+    platform: iOS
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: io.github.limem01.afterglow, PRODUCT_NAME: Afterglow, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    sources:
+      - path: .
+        includes: ["*.swift", "Assets.xcassets"]
+      - path: ../Sources
+        includes: [Shaders.swift, Director.swift, Beat.swift, Ear.swift, Lyrics.swift, Palette.swift, Settings.swift, Stage.swift, Beam.swift]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Afterglow
+        UILaunchScreen: { UIColorName: "" }
+        UIStatusBarHidden: true
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSMicrophoneUsageDescription: Afterglow listens to the music so the lights follow the beat, and to recognise the song. Nothing is recorded.
+        NSAppleMusicUsageDescription: Afterglow shows the song playing in Apple Music, with its cover and lyrics.
+        NSLocalNetworkUsageDescription: Afterglow finds your Mac on this Wi-Fi, to show the song it is playing.
+        NSBonjourServices: [_afterglow._tcp]

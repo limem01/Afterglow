@@ -104,7 +104,7 @@ float moveOf(float k,float s,float a,constant U& u){
 }
 fragment float4 glowMain(V in [[stage_in]], constant U& u [[buffer(0)]]) {
   float2 p=in.uv*u.size, h=u.size*0.5;
-  float r = p.y<h.y ? 12.0 : 0.0;                                     // MacBook displays round only the top corners
+  float r = u.notch.x<0 ? -u.notch.x : p.y<h.y ? 12.0 : 0.0;                                     // MacBook displays round only the top corners
   float2 q=abs(p-h)-(h-r);
   float d=max(-(length(max(q,0.0))+min(max(q.x,q.y),0.0)-r),0.0);
   float e=min(min(p.x,u.size.x-p.x),min(p.y,u.size.y-p.y));

@@ -15,7 +15,7 @@ func glow(_ side: Double, _ blur: Double) -> CGImage {
     return ci.createCGImage(i, from: whole, format: .RGBA8, colorSpace: space)!
 }
 let c = canvas()
-c.addPath(rounded(824, 186)); c.clip()
+if !CommandLine.arguments.contains("--full") { c.addPath(rounded(824, 186)); c.clip() }
 c.setFillColor(rgb(0.025, 0.025, 0.035)); c.fill(whole)
 c.setBlendMode(.screen)
 let wide = glow(500, 80), near = glow(446, 20)

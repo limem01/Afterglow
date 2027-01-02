@@ -50,12 +50,13 @@ enum LyricsSource {
     /// Best match of the same length, preferring real per-word timing.
     private static func pick(_ data: Data, _ duration: Double) -> Lyrics? {
         guard let all = try? JSONDecoder().decode([Entry].self, from: data) else { return nil }
-        let near = all.filter { abs(($0.duration ?? 0) - duration) <= 3 }
+        // A recognised song comes without its length, so then trust the service's own order.
+        let near = duration <= 0 ? all : all.filter { abs(($0.duration ?? 0) - duration) <= 3 }
             .sorted { abs($0.duration! - duration) < abs($1.duration! - duration) }
         for e in near where e.hasWordSync == true {
             if let f = e.lyricsfile { let l = parseFile(f); if !l.isEmpty { return Lyrics(phrases: stage(l), exact: true) } }
         }
-        for e in near { if let s = e.syncedLyrics { let l = parseLRC(s, duration); if !l.isEmpty { return Lyrics(phrases: stage(l)) } } }
+        for e in near { if let s = e.syncedLyrics { let l = parseLRC(s, duration > 0 ? duration : e.duration ?? 600); if !l.isEmpty { return Lyrics(phrases: stage(l)) } } }
         return nil
     }
 

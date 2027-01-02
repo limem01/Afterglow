@@ -67,6 +67,7 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var keysNoted = 0, lockState = "", nextCheck = 0.0, checks = 0
     /// Tests only: a pretend last touch, so they work while someone is using the Mac.
     private var touched: Double?
+    private let beamer = Beamer()
     /// The show stays when the music is paused from the keyboard, until someone touches the Mac.
     private var touch = Touch(), resting = false, restedSince = 0.0, playingFade: Float = 0
     private var preview: (began: Double, demo: Bool)?, bag = Set<AnyCancellable>()
@@ -241,7 +242,8 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // With nothing to show, stop listening to the sound and rest; the slow timer notices when that changes.
         let onStage = stage.isVisible && !stage.isMiniaturized && stage.occlusionState.contains(.visible)
         let full = onStage && stage.styleMask.contains(.fullScreen)
-        let needed = probe != nil || onStage || settings.onDesktop || (frame.locked && (settings.lockScreen || preview != nil))
+        beamer.run(settings.beam)
+        let needed = beamer.connected || probe != nil || onStage || settings.onDesktop || (frame.locked && (settings.lockScreen || preview != nil))
         if link?.isPaused == needed { link?.isPaused = !needed }
         let wantAudio = (live && needed && !player.demo && settings.beatSync && !asleep) || probe?.listen == true
         if wantAudio != audio.running {
@@ -285,6 +287,11 @@ final class AppMain: NSObject, NSApplicationDelegate, NSWindowDelegate {
         u.voice += ((sung.map { songTime + settings.nudge - $0.start < 0.28 } == true ? 1 : 0) - u.voice) * (1 - exp(-dt / 0.16))
         if let sung, let c = wordColors[sung.text.lowercased().trimmingCharacters(in: .punctuationCharacters)] { spoken = c; spokenUntil = now + 4 }
         director.update(&u, dt: dt, beat: Int(clock.beat), seconds: 1 / max(clock.rate, 0.5), live: live, punch: punch)
+        beamer.send(now, art: player.artwork) {
+            let t = player.track, l = levels, clear = hearing && live
+            return Beam(title: t.title, artist: t.artist, duration: t.duration, position: player.position - (hearing ? audio.latency : 0) + settings.nudge, playing: live,
+                        period: clear ? tempo.period : 0.5, anchorAgo: clear ? heard - tempo.anchor : 0, confidence: clear || player.demo ? tempo.confidence : 0, bass: l.bass, loud: l.loud, high: l.high)
+        }
         frame.uniforms = u; frame.pulse = Double(u.pulse)
         frame.crowd += ((frame.buttons ? 1 : 0) - frame.crowd) * (1 - exp(-step / 0.2))
         frame.colors = colors; frame.hue = u.hue

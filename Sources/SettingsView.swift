@@ -93,27 +93,15 @@ struct SettingsView: View {
         Section {
             Toggle("Show the effects over my desktop too", isOn: $s.onDesktop)
         } footer: { note("Off: when you unlock, everything stops and your Mac is as usual. Open Afterglow to see the show.") }
+        Section {
+            Toggle("Show it on my iPad too", isOn: $s.beam)
+        } footer: { note("Sends the song and the beat to Afterglow on an iPad on the same Wi-Fi. Other people on that Wi-Fi could see which song is playing.") }
         Section { LoginToggle(); Toggle("Keep the screen on while music plays", isOn: $s.keepAwake) }
         Section { Toggle("Play the demo", isOn: Binding(get: { player.demo }, set: { player.setDemo($0) })); if !status.audio.isEmpty { note(status.audio) } }
         Section { Button("Show the welcome screen") { s.showWelcome = true; AppMain.shared?.showStage() }; Button("Reset all settings", role: .destructive) { s.reset() } }
     }
     private func note(_ t: String) -> some View { Text(t).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
     private func slider(_ n: String, _ v: Binding<Double>, _ r: ClosedRange<Double>) -> some View { LabeledContent(n) { Slider(value: v, in: r).frame(width: 240).accessibilityLabel(n) } }
-}
-
-struct LookGrid: View {
-    @ObservedObject var s = Settings.shared
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(Look.all) { l in
-                let on = s.matches(l)
-                Button { s.apply(l) } label: {
-                    Label(l.name, systemImage: l.icon).frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Rectangle())
-                        .background(on ? Color.accentColor.opacity(0.45) : .white.opacity(0.07), in: .rect(cornerRadius: 8))
-                }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-    }
 }
 
 struct LoginToggle: View {

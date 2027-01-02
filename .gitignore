@@ -2,3 +2,5 @@ build/
 .signing
 Archive/
 .DS_Store
+iPad/AfterglowPad.xcodeproj/
+iPad/Info.plist
