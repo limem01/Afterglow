@@ -24,3 +24,13 @@ targets:
         NSAppleMusicUsageDescription: Afterglow shows the song playing in Apple Music, with its cover and lyrics.
         NSLocalNetworkUsageDescription: Afterglow finds your Mac on this Wi-Fi, to show the song it is playing.
         NSBonjourServices: [_afterglow._tcp]
+  PadTests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: io.github.limem01.afterglow.tests, GENERATE_INFOPLIST_FILE: YES }
+    sources: [Tests]
+    dependencies: [{ target: AfterglowPad }]
+schemes:
+  AfterglowPad:
+    build: { targets: { AfterglowPad: all, PadTests: [test] } }
+    test: { targets: [PadTests] }

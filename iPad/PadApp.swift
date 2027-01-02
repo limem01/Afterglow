@@ -26,7 +26,19 @@ final class Engine: NSObject {
         link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120); link?.add(to: .main, forMode: .common)
     }
+    /// With --probe, prints how evenly the frames come and how long each takes to prepare.
+    private let probing = CommandLine.arguments.contains("--probe")
+    private var gaps: [Double] = [], work: [Double] = [], lastStart = 0.0
+    private func probe(_ start: Double) {
+        if lastStart > 0 { gaps.append((start - lastStart) * 1000); work.append((CACurrentMediaTime() - start) * 1000) }
+        lastStart = start
+        guard gaps.reduce(0, +) > 3000 else { return }
+        let g = gaps.sorted(), w = work.sorted(), n = g.count
+        print(String(format: "probe frames %d gap ms %.1f / %.1f / %.1f over 40 ms: %d  work ms %.2f / %.2f / %.2f", n, g[n / 2], g[n * 99 / 100], g[n - 1], g.filter { $0 > 40 }.count, w[n / 2], w[n * 99 / 100], w[n - 1])); fflush(stdout)
+        gaps = []; work = []
+    }
     @objc private func tick(_ l: CADisplayLink) {
+        let began = CACurrentMediaTime(); defer { if probing { probe(began) } }
         let now = l.targetTimestamp; guard now > last else { return }
         let step = min(now - last, 0.1), dt = Float(step); last = now
         player.loopDemo()
@@ -72,6 +84,7 @@ struct PadView: View {
     @State private var controls = true
     @State private var showSettings = false
     @State private var dragging = false
+    @State private var tall = true
     @State private var lastTouch = Date()
     private let clock = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -90,6 +103,7 @@ struct PadView: View {
             .foregroundStyle(.white).padding(.bottom, 26).padding(.horizontal, 24)
             if !settings.welcomed || settings.showWelcome { Color.black.opacity(0.6); PadWelcome() }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.height > 800 } action: { tall = $0 }
         .ignoresSafeArea().statusBarHidden().persistentSystemOverlays(controls ? .automatic : .hidden)
         .sheet(isPresented: $showSettings) { PadSettings() }
         .onChange(of: controls, initial: true) { Frame.shared.buttons = controls }
@@ -104,7 +118,10 @@ struct PadView: View {
     private var buttons: some View {
         VStack(spacing: 12) {
             if !player.track.title.isEmpty {
-                VStack(spacing: 2) { Text(player.track.title).font(.title3.bold()); Text(player.track.artist).font(.callout).opacity(0.75) }.lineLimit(1).shadow(radius: 6).allowsHitTesting(false)
+                Group {
+                    if tall { VStack(spacing: 2) { Text(player.track.title).font(.title3.bold()); Text(player.track.artist).font(.callout).opacity(0.75) } }
+                    else { Text(player.track.title).bold() + Text("  " + player.track.artist).foregroundStyle(.white.opacity(0.75)) }       // one line on a small iPad held sideways, clear of the lyrics
+                }.lineLimit(1).shadow(radius: 6).allowsHitTesting(false)
             }
             HStack(spacing: 16) {
                 if player.controllable, !player.track.title.isEmpty {
